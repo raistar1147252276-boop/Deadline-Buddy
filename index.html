@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadline Buddy</title>
+<style>
+:root{
+  --bg:#f3f5f9; --surface:#ffffff; --ink:#16233b; --muted:#5a6882; --line:#d9dfea;
+  --accent:#2b4fd8; --accent-ink:#ffffff;
+  --high:#c0392b; --med:#b9770e; --low:#2e7d5b; --done:#8a94a8;
+  --high-bg:#fbe9e7; --med-bg:#fdf1dc; --low-bg:#e3f3ea;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1624; --surface:#18223a; --ink:#e8edf8; --muted:#9aa7c2; --line:#2a3656;
+    --accent:#7d9bff; --accent-ink:#0f1624;
+    --high:#ff8d80; --med:#f2b75c; --low:#6fd1a3; --done:#76819b;
+    --high-bg:#3a1f26; --med-bg:#3a2e17; --low-bg:#17342a;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS","Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+h1{font:700 2rem/1.1 Georgia,"Times New Roman",serif;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 22px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+h2{font:700 1.05rem/1.2 Georgia,serif;margin:0 0 12px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 12px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.error{color:var(--high);font-size:.9rem;min-height:1.2em;margin:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font:700 1.8rem/1.1 Georgia,serif}
+.stat span{color:var(--muted);font-size:.85rem}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+.tabs{display:flex;gap:6px}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li.item{display:grid;grid-template-columns:6px 1fr auto;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 0;overflow:hidden}
+li.item .stripe{align-self:stretch}
+li.high .stripe{background:var(--high)} li.medium .stripe{background:var(--med)} li.low .stripe{background:var(--low)}
+li.done .name{text-decoration:line-through;color:var(--done)} li.done .stripe{background:var(--done)}
+.name{font-weight:700;overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:.88rem;display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.chip{border-radius:20px;padding:0 9px;font-size:.8rem;font-weight:700}
+.chip.high{background:var(--high-bg);color:var(--high)} .chip.medium{background:var(--med-bg);color:var(--med)} .chip.low{background:var(--low-bg);color:var(--low)}
+.left{font-weight:700} .left.late{color:var(--high)} .left.today{color:var(--med)}
+.actions{display:flex;gap:6px}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;border:1px dashed var(--line);border-radius:10px}
+@media (max-width:560px){
+  form{grid-template-columns:1fr}
+  li.item{grid-template-columns:6px 1fr}
+  .actions{grid-column:2}
+}
+@media (prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Deadline Buddy</h1>
+  <p class="sub">Every assignment, one place. Add it when it is announced, see what is due next.</p>
+
+  <section class="panel" aria-labelledby="addh">
+    <h2 id="addh">Add assignment</h2>
+    <form id="form" novalidate>
+      <div class="full"><label for="name">Assignment name</label><input id="name" maxlength="80" autocomplete="off"></div>
+      <div><label for="subject">Subject</label><input id="subject" maxlength="40" autocomplete="off"></div>
+      <div><label for="due">Due date</label><input id="due" type="date"></div>
+      <div><label for="priority">Priority</label>
+        <select id="priority"><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select></div>
+      <div style="align-self:end"><button class="primary" type="submit" style="width:100%">Add assignment</button></div>
+      <p class="error full" id="err" role="alert"></p>
+    </form>
+  </section>
+
+  <section class="stats" aria-label="Summary">
+    <div class="stat"><b id="sTotal">0</b><span>Total</span></div>
+    <div class="stat"><b id="sPending">0</b><span>Pending</span></div>
+    <div class="stat"><b id="sDone">0</b><span>Completed</span></div>
+  </section>
+
+  <section aria-labelledby="listh">
+    <div class="bar">
+      <h2 id="listh" style="margin:0">Your assignments</h2>
+      <div class="tabs" id="tabs">
+        <button data-f="all" aria-pressed="true">All</button>
+        <button data-f="pending" aria-pressed="false">Pending</button>
+        <button data-f="done" aria-pressed="false">Completed</button>
+      </div>
+    </div>
+    <ul id="list"></ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  var KEY = "deadlineBuddy.assignments.v1";
+  var ORDER = { high: 0, medium: 1, low: 2 };
+  var items = [];
+  var filter = "all";
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      var data = raw ? JSON.parse(raw) : [];
+      items = Array.isArray(data) ? data.filter(function (a) {
+        return a && typeof a.name === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.due);
+      }) : [];
+    } catch (e) { items = []; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { /* storage unavailable: app still works for this session */ }
+  }
+
+  function parseDate(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function daysLeft(s) {
+    var t = new Date(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    return Math.round((parseDate(s) - t) / 86400000);
+  }
+  function leftText(d) {
+    if (d < 0) return { t: Math.abs(d) + (Math.abs(d) === 1 ? " day overdue" : " days overdue"), c: "late" };
+    if (d === 0) return { t: "Due today", c: "today" };
+    if (d === 1) return { t: "Due tomorrow", c: "" };
+    return { t: d + " days left", c: "" };
+  }
+  function fmt(s) { return parseDate(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function render() {
+    var done = items.filter(function (a) { return a.done; }).length;
+    document.getElementById("sTotal").textContent = items.length;
+    document.getElementById("sPending").textContent = items.length - done;
+    document.getElementById("sDone").textContent = done;
+
+    var shown = items.filter(function (a) {
+      return filter === "all" || (filter === "done" ? a.done : !a.done);
+    }).sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return a.due.localeCompare(b.due) || ORDER[a.priority] - ORDER[b.priority];
+    });
+
+    var ul = document.getElementById("list");
+    ul.textContent = "";
+    if (!shown.length) {
+      var li = el("li", "empty", items.length ? "Nothing in this view." : "No assignments yet. Add your first one above.");
+      ul.appendChild(li); return;
+    }
+    shown.forEach(function (a) {
+      var li = el("li", "item " + a.priority + (a.done ? " done" : ""));
+      li.appendChild(el("div", "stripe"));
+      var body = el("div");
+      body.appendChild(el("div", "name", a.name));
+      var meta = el("div", "meta");
+      meta.appendChild(el("span", "", a.subject || "No subject"));
+      meta.appendChild(el("span", "", fmt(a.due)));
+      meta.appendChild(el("span", "chip " + a.priority, a.priority.charAt(0).toUpperCase() + a.priority.slice(1)));
+      if (a.done) meta.appendChild(el("span", "left", "Completed"));
+      else { var l = leftText(daysLeft(a.due)); meta.appendChild(el("span", "left " + l.c, l.t)); }
+      body.appendChild(meta);
+      li.appendChild(body);
+      var act = el("div", "actions");
+      var c = el("button", "", a.done ? "Undo" : "Complete");
+      c.addEventListener("click", function () { a.done = !a.done; save(); render(); });
+      var d = el("button", "", "Delete");
+      d.setAttribute("aria-label", "Delete " + a.name);
+      d.addEventListener("click", function () { items = items.filter(function (x) { return x.id !== a.id; }); save(); render(); });
+      act.appendChild(c); act.appendChild(d);
+      li.appendChild(act);
+      ul.appendChild(li);
+    });
+  }
+
+  document.getElementById("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = document.getElementById("name").value.trim().replace(/\s+/g, " ");
+    var subject = document.getElementById("subject").value.trim();
+    var due = document.getElementById("due").value;
+    var priority = document.getElementById("priority").value;
+    var err = document.getElementById("err");
+    if (!name) { err.textContent = "Enter an assignment name."; document.getElementById("name").focus(); return; }
+    if (!due || isNaN(parseDate(due))) { err.textContent = "Choose a due date."; document.getElementById("due").focus(); return; }
+    err.textContent = "";
+    items.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), name: name, subject: subject, due: due, priority: priority, done: false });
+    save(); render();
+    this.reset(); document.getElementById("priority").value = "medium"; document.getElementById("name").focus();
+  });
+
+  document.getElementById("tabs").addEventListener("click", function (e) {
+    var f = e.target.getAttribute && e.target.getAttribute("data-f");
+    if (!f) return;
+    filter = f;
+    Array.prototype.forEach.call(this.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-f") === f); });
+    render();
+  });
+
+  load(); render();
+})();
+</script>
+</body>
+</html>
